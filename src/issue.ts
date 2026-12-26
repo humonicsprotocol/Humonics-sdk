@@ -12,6 +12,7 @@ import type { Certificate, ZKProof, ContentType } from './types.js';
 import { HumonicsError } from './errors.js';
 import { wrapStellarError, CONTRACTS, NETWORK_PASSPHRASE } from './stellar.js';
 import type { Network } from './stellar.js';
+import { encodeGroth16ProofToBytes, encodePublicSignalsToScVals } from './groth16.js';
 
 const IssueInputSchema = z.object({
   contentHash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -65,6 +66,13 @@ export async function issue(
     // Fetch account for sequence number
     const account = await rpc.getAccount(input.keypair.publicKey());
 
+    const proofBytes = encodeGroth16ProofToBytes(input.zkProof);
+    const signalScVals = encodePublicSignalsToScVals(
+      '0',
+      input.contentHash,
+      Math.floor(Date.now() / 1000),
+    );
+
     const tx = new TransactionBuilder(account, {
       fee: BASE_FEE,
       networkPassphrase: NETWORK_PASSPHRASE[network],
@@ -72,11 +80,11 @@ export async function issue(
       .addOperation(
         contract.call(
           'issue_certificate',
-          xdr.ScVal.scvString(input.contentHash),
+          xdr.ScVal.scvBytes(Buffer.from(input.contentHash, 'hex')),
+          xdr.ScVal.scvBytes(proofBytes),
+          xdr.ScVal.scvVec(signalScVals),
           xdr.ScVal.scvString(input.did),
-          xdr.ScVal.scvString(input.contentType),
-          // zkProof serialised as JSON string — contract deserialises on-chain
-          xdr.ScVal.scvString(JSON.stringify(input.zkProof)),
+          xdr.ScVal.scvSymbol(input.contentType),
         ),
       )
       .setTimeout(TimeoutInfinite)

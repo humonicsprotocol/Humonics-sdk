@@ -23,17 +23,24 @@ const SIM_KEYPAIR = Keypair.random();
 const SIM_ACCOUNT = new Account(SIM_KEYPAIR.publicKey(), '0');
 
 function parseCertificate(raw: unknown): Certificate {
-  // scValToNative may return a JSON string (from scvString) or a native object
-  const obj: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  // scValToNative may return a JSON string, a Soroban enum tuple ['Certified'|'Revoked', cert], or a plain object
+  let obj: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  let enumRevoked: boolean | undefined;
+  if (Array.isArray(obj) && obj.length === 2 && typeof obj[0] === 'string') {
+    enumRevoked = obj[0] === 'Revoked';
+    obj = obj[1];
+  }
   const r = obj as Record<string, unknown>;
+  const idRaw = r['id'];
+  const hashRaw = r['content_hash'] ?? r['contentHash'] ?? '';
   return {
-    id: String(r['id']),
-    contentHash: String(r['content_hash'] ?? r['contentHash'] ?? ''),
+    id: Buffer.isBuffer(idRaw) || idRaw instanceof Uint8Array ? Buffer.from(idRaw).toString('hex') : String(idRaw),
+    contentHash: Buffer.isBuffer(hashRaw) || hashRaw instanceof Uint8Array ? Buffer.from(hashRaw).toString('hex') : String(hashRaw),
     did: String(r['did'] ?? ''),
     contentType: String(r['content_type'] ?? r['contentType'] ?? 'text') as Certificate['contentType'],
     issuedAt: Number(r['issued_at'] ?? r['issuedAt'] ?? 0),
     txHash: String(r['tx_hash'] ?? r['txHash'] ?? ''),
-    revoked: Boolean(r['revoked']),
+    revoked: enumRevoked ?? Boolean(r['revoked'] ?? r['revoked_at'] != null),
   };
 }
 
@@ -60,7 +67,7 @@ export async function verify(
       fee: BASE_FEE,
       networkPassphrase: NETWORK_PASSPHRASE[network],
     })
-      .addOperation(contract.call('verify_content', xdr.ScVal.scvString(contentHash)))
+      .addOperation(contract.call('verify', xdr.ScVal.scvBytes(Buffer.from(contentHash, 'hex'))))
       .setTimeout(TimeoutInfinite)
       .build();
 
@@ -77,6 +84,9 @@ export async function verify(
     if (!returnVal) return { certified: false };
 
     const native = scValToNative(returnVal);
+    if (Array.isArray(native) && native[0] === 'NotCertified') {
+      return { certified: false };
+    }
     const cert = parseCertificate(native);
 
     return cert.revoked
