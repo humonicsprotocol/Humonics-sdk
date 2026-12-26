@@ -26,21 +26,30 @@ export function encodeGroth16ProofToBytes(proof: ZKProof): Buffer {
 }
 
 /**
- * Encodes HumanAuth public signals `[humanCommitment, contentHash, timestamp]`
- * into Soroban `Vec<Val>` compatible with `CertificateRegistry::issue_certificate`.
+ * Encodes HumanAuth public signals `[humanCommitment, contentHash, timestamp, oracleAx?, oracleAy?]`
+ * into Soroban `Vec<Val>` compatible with `CertificateRegistry` and `Groth16Verifier`.
  */
 export function encodePublicSignalsToScVals(
   humanCommitmentHexOrDec: string,
   contentHashHex: string,
   timestamp: number,
+  oracleAx?: string,
+  oracleAy?: string,
 ): xdr.ScVal[] {
   const commitmentBuf = humanCommitmentHexOrDec.startsWith('0x') || /^[a-f0-9]{64}$/i.test(humanCommitmentHexOrDec)
     ? Buffer.from(humanCommitmentHexOrDec.replace(/^0x/, '').padStart(64, '0'), 'hex')
     : fieldToBe32(humanCommitmentHexOrDec);
 
-  return [
+  const vals: xdr.ScVal[] = [
     xdr.ScVal.scvBytes(commitmentBuf),
     xdr.ScVal.scvBytes(Buffer.from(contentHashHex, 'hex')),
     xdr.ScVal.scvU64(xdr.Uint64.fromString(String(timestamp))),
   ];
+
+  if (oracleAx !== undefined && oracleAy !== undefined) {
+    vals.push(xdr.ScVal.scvBytes(fieldToBe32(oracleAx)));
+    vals.push(xdr.ScVal.scvBytes(fieldToBe32(oracleAy)));
+  }
+
+  return vals;
 }

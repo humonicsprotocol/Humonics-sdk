@@ -111,7 +111,13 @@ async function submitContractCall(
 function buildSignalVals(contentHash: string, publicSignals?: string[]): xdr.ScVal[] {
   const commitment = publicSignals?.[0] ?? '0';
   const timestamp = publicSignals?.[2] ? Number(publicSignals[2]) : Math.floor(Date.now() / 1000);
-  return encodePublicSignalsToScVals(commitment, contentHash, timestamp);
+  return encodePublicSignalsToScVals(
+    commitment,
+    contentHash,
+    timestamp,
+    publicSignals?.[3],
+    publicSignals?.[4],
+  );
 }
 
 function toCertResult(
