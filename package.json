@@ -1,14 +1,23 @@
 {
   "name": "@humonics/sdk",
   "version": "0.1.0",
-  "private": true,
+  "description": "Official TypeScript SDK for the Humonics privacy-preserving content provenance protocol on Stellar/Soroban",
+  "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^12.3.0",
