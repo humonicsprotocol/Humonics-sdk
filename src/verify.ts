@@ -145,6 +145,96 @@ export async function getCertificate(
   }
 }
 
+export async function verifyC2pa(
+  rpc: SorobanRpc.Server,
+  network: Network,
+  c2paHash: string,
+  debug?: (msg: string) => void,
+  contractId?: string,
+): Promise<VerificationResult> {
+  const parsed = ContentHashSchema.safeParse(c2paHash);
+  if (!parsed.success) {
+    throw new HumonicsError('INVALID_INPUT', `Invalid c2paHash: ${parsed.error.message}`);
+  }
+
+  const resolvedContractId = contractId ?? CONTRACTS[network].verificationGateway;
+  const contract = new Contract(resolvedContractId);
+  debug?.(`verifyC2pa: querying ${resolvedContractId}`);
+
+  try {
+    const account = await rpc.getAccount(SIM_KEYPAIR.publicKey()).catch(() => SIM_ACCOUNT);
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: NETWORK_PASSPHRASE[network],
+    })
+      .addOperation(contract.call('verify_c2pa', xdr.ScVal.scvBytes(Buffer.from(c2paHash, 'hex'))))
+      .setTimeout(TimeoutInfinite)
+      .build();
+
+    const result = await rpc.simulateTransaction(tx);
+    if (SorobanRpc.Api.isSimulationError(result)) {
+      throw new HumonicsError('CONTRACT_ERROR', result.error);
+    }
+
+    const returnVal = (result as SorobanRpc.Api.SimulateTransactionSuccessResponse).result?.retval;
+    if (!returnVal) return { certified: false };
+
+    const native = scValToNative(returnVal);
+    if (Array.isArray(native) && native[0] === 'NotCertified') {
+      return { certified: false };
+    }
+    const cert = parseCertificate(native);
+    return cert.revoked
+      ? { certified: true, certificate: cert, revoked: true }
+      : { certified: true, certificate: cert };
+  } catch (err) {
+    if (err instanceof HumonicsError) throw err;
+    throw wrapStellarError(err, 'verifyC2pa');
+  }
+}
+
+export async function getCertificatesByDid(
+  rpc: SorobanRpc.Server,
+  network: Network,
+  did: string,
+  debug?: (msg: string) => void,
+  contractId?: string,
+): Promise<string[]> {
+  if (!did) {
+    throw new HumonicsError('INVALID_INPUT', 'did is required');
+  }
+
+  const resolvedContractId = contractId ?? CONTRACTS[network].certificateRegistry;
+  const contract = new Contract(resolvedContractId);
+  debug?.(`getCertificatesByDid: querying ${resolvedContractId}`);
+
+  try {
+    const account = await rpc.getAccount(SIM_KEYPAIR.publicKey()).catch(() => SIM_ACCOUNT);
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: NETWORK_PASSPHRASE[network],
+    })
+      .addOperation(contract.call('get_certificates_by_did', xdr.ScVal.scvString(did)))
+      .setTimeout(TimeoutInfinite)
+      .build();
+
+    const result = await rpc.simulateTransaction(tx);
+    if (SorobanRpc.Api.isSimulationError(result)) {
+      throw new HumonicsError('CONTRACT_ERROR', result.error);
+    }
+
+    const returnVal = (result as SorobanRpc.Api.SimulateTransactionSuccessResponse).result?.retval;
+    if (!returnVal) return [];
+    const native = scValToNative(returnVal) as unknown[];
+    return native.map((id) =>
+      Buffer.isBuffer(id) || id instanceof Uint8Array ? Buffer.from(id).toString('hex') : String(id),
+    );
+  } catch (err) {
+    if (err instanceof HumonicsError) throw err;
+    throw wrapStellarError(err, 'getCertificatesByDid');
+  }
+}
+
 export async function batchVerify(
   rpc: SorobanRpc.Server,
   network: Network,
