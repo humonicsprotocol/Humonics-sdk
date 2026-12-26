@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { SorobanRpc } from '@stellar/stellar-sdk';
 import { Account, Keypair } from '@stellar/stellar-sdk';
-import { verify, batchVerify } from '../src/verify.js';
+import { verify, batchVerify, getCertificate } from '../src/verify.js';
 import { HumonicsError } from '../src/errors.js';
 import {
   MOCK_CERT,
@@ -91,6 +91,21 @@ describe('batchVerify()', () => {
   it('throws INVALID_INPUT for invalid hash in batch', async () => {
     const rpc = makeRpc(mockSimNotFound());
     await expect(batchVerify(rpc, 'testnet', ['bad'], undefined, TEST_CONTRACT)).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    });
+  });
+});
+
+describe('getCertificate()', () => {
+  it('returns certificate for valid 64-char hex certId', async () => {
+    const rpc = makeRpc(mockSimSuccess(MOCK_CERT));
+    const cert = await getCertificate(rpc, 'testnet', 'a'.repeat(64), undefined, TEST_CONTRACT);
+    expect(cert?.id).toBe('cert_abc123');
+  });
+
+  it('throws INVALID_INPUT for malformed certId', async () => {
+    const rpc = makeRpc(mockSimNotFound());
+    await expect(getCertificate(rpc, 'testnet', 'bad-id', undefined, TEST_CONTRACT)).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     });
   });

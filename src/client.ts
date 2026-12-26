@@ -2,7 +2,7 @@ import type { Keypair } from '@stellar/stellar-sdk';
 import type { VerificationResult, Certificate, ZKProof, ContentType } from './types.js';
 import { createRpcClient, createHorizonClient } from './stellar.js';
 import type { Network } from './stellar.js';
-import { verify, batchVerify } from './verify.js';
+import { verify, batchVerify, getCertificate } from './verify.js';
 import { issue, revoke } from './issue.js';
 
 export interface HumonicsClientConfig {
@@ -28,6 +28,10 @@ export class HumonicsClient {
 
   verify(contentHash: string): Promise<VerificationResult> {
     return verify(this.rpc, this.network, contentHash, this.debug);
+  }
+
+  getCertificate(certId: string): Promise<Certificate | null> {
+    return getCertificate(this.rpc, this.network, certId, this.debug);
   }
 
   batchVerify(contentHashes: string[]): Promise<VerificationResult[]> {

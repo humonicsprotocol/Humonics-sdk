@@ -98,6 +98,53 @@ export async function verify(
   }
 }
 
+export async function getCertificate(
+  rpc: SorobanRpc.Server,
+  network: Network,
+  certId: string,
+  debug?: (msg: string) => void,
+  contractId?: string,
+): Promise<Certificate | null> {
+  const parsed = ContentHashSchema.safeParse(certId);
+  if (!parsed.success) {
+    throw new HumonicsError('INVALID_INPUT', `Invalid certId: ${parsed.error.message}`);
+  }
+
+  const resolvedContractId = contractId ?? CONTRACTS[network].certificateRegistry;
+  const contract = new Contract(resolvedContractId);
+
+  debug?.(`getCertificate: querying ${resolvedContractId} for ${certId}`);
+
+  try {
+    const account = await rpc.getAccount(SIM_KEYPAIR.publicKey()).catch(() => SIM_ACCOUNT);
+
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: NETWORK_PASSPHRASE[network],
+    })
+      .addOperation(contract.call('get_certificate', xdr.ScVal.scvBytes(Buffer.from(certId, 'hex'))))
+      .setTimeout(TimeoutInfinite)
+      .build();
+
+    const result = await rpc.simulateTransaction(tx);
+
+    if (SorobanRpc.Api.isSimulationError(result)) {
+      throw new HumonicsError('CONTRACT_ERROR', result.error);
+    }
+
+    const returnVal = (result as SorobanRpc.Api.SimulateTransactionSuccessResponse).result?.retval;
+    if (!returnVal || returnVal.switch().name === 'scvVoid') return null;
+
+    const native = scValToNative(returnVal);
+    if (native == null) return null;
+
+    return parseCertificate(native);
+  } catch (err) {
+    if (err instanceof HumonicsError) throw err;
+    throw wrapStellarError(err, 'getCertificate');
+  }
+}
+
 export async function batchVerify(
   rpc: SorobanRpc.Server,
   network: Network,
