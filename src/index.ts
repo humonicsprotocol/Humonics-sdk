@@ -12,7 +12,8 @@ export {
 } from './groth16.js';
 export { generateHumanAuthProof } from './prover.js';
 export type { HumonicsErrorCode } from './errors.js';
-export type { Certificate, VerificationResult, ZKProof, ContentType } from './types.js';
+export type { Certificate, VerificationResult, ZKProof, ContentType, LicenseTerms } from './types.js';
 export type { C2PAManifest, C2PAAssertion } from './c2pa.js';
 export type { OracleAttestationReceipt, ProveHumanAuthInput } from './prover.js';
 export type { IssueInput, PaidIssueInput, BatchIssueInput } from './issue.js';
+export type { SetLicensePriceInput } from './license.js';

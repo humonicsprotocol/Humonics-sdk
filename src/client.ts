@@ -13,6 +13,15 @@ import {
   type BatchIssueInput,
 } from './issue.js';
 import { generateHumanAuthProof, type OracleAttestationReceipt } from './prover.js';
+import {
+  setLicensePrice,
+  getLicensePrice,
+  purchaseLicense,
+  hasLicense,
+  getLicenseTimestamp,
+  type SetLicensePriceInput,
+} from './license.js';
+import type { LicenseTerms } from './types.js';
 
 export interface HumonicsClientConfig {
   network: Network;
@@ -135,5 +144,25 @@ export class HumonicsClient {
 
   revokeByIssuer(certId: string, keypair: Keypair, reason?: string): Promise<void> {
     return revokeByIssuer(this.rpc, this.network, certId, keypair, reason, this.debug);
+  }
+
+  setLicensePrice(input: SetLicensePriceInput): Promise<string> {
+    return setLicensePrice(this.rpc, this.network, input, this.debug);
+  }
+
+  getLicensePrice(certId: string): Promise<LicenseTerms | null> {
+    return getLicensePrice(this.rpc, this.network, certId, this.debug);
+  }
+
+  purchaseLicense(certId: string, keypair: Keypair): Promise<string> {
+    return purchaseLicense(this.rpc, this.network, certId, keypair, this.debug);
+  }
+
+  hasLicense(certId: string, buyer: string): Promise<boolean> {
+    return hasLicense(this.rpc, this.network, certId, buyer, this.debug);
+  }
+
+  getLicenseTimestamp(certId: string, buyer: string): Promise<number | null> {
+    return getLicenseTimestamp(this.rpc, this.network, certId, buyer, this.debug);
   }
 }

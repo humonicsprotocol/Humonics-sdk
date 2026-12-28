@@ -27,3 +27,9 @@ export interface VerificationResult {
   certificate?: Certificate;  // Present when certified = true
   revoked?: boolean;          // Present when certified = true but revoked
 }
+
+export interface LicenseTerms {
+  token: string;
+  recipient: string;
+  price: string;          // i128 serialized as decimal string
+}
