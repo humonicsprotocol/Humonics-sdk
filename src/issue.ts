@@ -117,6 +117,7 @@ function buildSignalVals(contentHash: string, publicSignals?: string[]): xdr.ScV
     timestamp,
     publicSignals?.[3],
     publicSignals?.[4],
+    publicSignals?.[5],
   );
 }
 

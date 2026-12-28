@@ -26,25 +26,32 @@ export function encodeGroth16ProofToBytes(proof: ZKProof): Buffer {
 }
 
 /**
- * Encodes HumanAuth public signals `[humanCommitment, contentHash, timestamp, oracleAx?, oracleAy?]`
+ * Encodes HumanAuth public signals
+ * `[humanCommitment, contentHash, timestamp, nullifier?, oracleAx?, oracleAy?]`
  * into Soroban `Vec<Val>` compatible with `CertificateRegistry` and `Groth16Verifier`.
  */
 export function encodePublicSignalsToScVals(
   humanCommitmentHexOrDec: string,
   contentHashHex: string,
   timestamp: number,
+  nullifier?: string,
   oracleAx?: string,
   oracleAy?: string,
 ): xdr.ScVal[] {
-  const commitmentBuf = humanCommitmentHexOrDec.startsWith('0x') || /^[a-f0-9]{64}$/i.test(humanCommitmentHexOrDec)
-    ? Buffer.from(humanCommitmentHexOrDec.replace(/^0x/, '').padStart(64, '0'), 'hex')
-    : fieldToBe32(humanCommitmentHexOrDec);
+  const toBuf = (val: string) =>
+    val.startsWith('0x') || /^[a-f0-9]{64}$/i.test(val)
+      ? Buffer.from(val.replace(/^0x/, '').padStart(64, '0'), 'hex')
+      : fieldToBe32(val);
 
   const vals: xdr.ScVal[] = [
-    xdr.ScVal.scvBytes(commitmentBuf),
+    xdr.ScVal.scvBytes(toBuf(humanCommitmentHexOrDec)),
     xdr.ScVal.scvBytes(Buffer.from(contentHashHex, 'hex')),
     xdr.ScVal.scvU64(xdr.Uint64.fromString(String(timestamp))),
   ];
+
+  if (nullifier !== undefined) {
+    vals.push(xdr.ScVal.scvBytes(toBuf(nullifier)));
+  }
 
   if (oracleAx !== undefined && oracleAy !== undefined) {
     vals.push(xdr.ScVal.scvBytes(fieldToBe32(oracleAx)));
